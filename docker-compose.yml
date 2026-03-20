@@ -1,0 +1,10 @@
+version: '3.8'
+
+services:
+  gmail-monitor:
+    build: .
+    env_file: .env
+    volumes:
+      - ./logs:/app/logs
+      - ./live_recordings:/app/live_recordings
+    restart: unless-stopped

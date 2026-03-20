@@ -1,0 +1,25 @@
+[Unit]
+Description=Video Transcription Pipeline - Gmail Monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=%i
+Group=%i
+WorkingDirectory=/opt/video-transcription-pipeline
+ExecStart=/opt/video-transcription-pipeline/venv/bin/python gmail_monitor.py
+Restart=on-failure
+RestartSec=30
+
+EnvironmentFile=-/etc/video-transcription-pipeline.env
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=video-transcription
+
+MemoryMax=1G
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target
