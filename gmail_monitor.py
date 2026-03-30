@@ -58,6 +58,24 @@ PENDING_LIVE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pe
 LIVE_RECORDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'live_recordings')
 RECORDING_STALE_MINUTES = 2        # Kill recording if no file writes for this long
 
+def validate_required_env_vars():
+    """Check all required environment variables are set. Logs errors and returns False if any are missing."""
+    required = {
+        "OPENAI_API_KEY": "OpenAI API — used for speaker identification",
+        "ANTHROPIC_API_KEY": "Anthropic API — used for summary generation",
+        "ASSEMBLYAI_API_KEY": "AssemblyAI — used for audio transcription",
+        "GMAIL_ADDRESS": "Gmail address to monitor for transcription requests",
+        "GMAIL_APP_PASSWORD": "Gmail App Password for IMAP/SMTP auth",
+    }
+    missing = [f"  {k} ({desc})" for k, desc in required.items() if not os.environ.get(k)]
+    if missing:
+        logger.error("Missing required environment variables — set these in .env before starting:")
+        for line in missing:
+            logger.error(line)
+        return False
+    return True
+
+
 def is_authorized_sender(email_address: str) -> bool:
     """Check if email is from an authorized sender."""
     if not email_address:
@@ -1555,6 +1573,9 @@ def check_gmail_connection():
         return False
 
 if __name__ == '__main__':
+    if not validate_required_env_vars():
+        raise SystemExit("Aborting: required environment variables are not set. See errors above.")
+
     logger.info("Starting Gmail monitor service...")
 
     # Initial connection test
