@@ -93,8 +93,12 @@ To verify the environment before running the full service:
 ```bash
 python -c "
 from dotenv import load_dotenv; load_dotenv()
-import gmail_monitor
-if gmail_monitor.validate_required_env_vars():
+import os
+required = ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'ASSEMBLYAI_API_KEY', 'GMAIL_ADDRESS', 'GMAIL_APP_PASSWORD']
+missing = [k for k in required if not os.environ.get(k)]
+if missing:
+    print('Missing:', ', '.join(missing))
+else:
     print('All required env vars set')
 "
 ```
