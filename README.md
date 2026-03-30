@@ -2,6 +2,8 @@
 
 An email-triggered video transcription pipeline. Monitors a Gmail inbox for transcription requests, downloads videos from YouTube and other platforms, transcribes audio with AssemblyAI, identifies speakers with GPT-4o-mini, generates executive summaries with Claude Opus, and emails formatted results back to the requester.
 
+Originally developed to run natively on a Raspberry Pi, this OSS version is being generalized and security-hardened for broader deployment in non-RPi environments.
+
 ## Features
 
 - **6 transcription workflows**: basic, executive summary, team distribution, deep analysis, slide generation, and Chinese language
