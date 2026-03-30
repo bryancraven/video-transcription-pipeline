@@ -139,7 +139,7 @@ All configuration is via environment variables (see `.env.example`):
 | `GMAIL_ADDRESS` | Yes | Gmail address to monitor (IMAP) and send from (SMTP) |
 | `GMAIL_APP_PASSWORD` | Yes | Gmail App Password — not your regular Gmail password |
 | `AUTHORIZED_SENDERS` | Yes | Comma-separated list of email addresses allowed to trigger transcription |
-| `AUTHORIZED_DOMAIN` | No | Domain to auto-authorize (e.g., `company.com`) |
+| `AUTHORIZED_DOMAIN` | No | Domain to auto-authorize (e.g., `company.com`); at least one of `AUTHORIZED_SENDERS` or `AUTHORIZED_DOMAIN` must be configured |
 | `TEAM_EMAILS` | No | Comma-separated team distribution list for `transcribeteam` workflow |
 | `GEMINI_API_KEY` | No | Google Gemini API key for whiteboard illustration generation |
 | `ADMIN_EMAIL` | No | Admin email for error notifications |
@@ -167,23 +167,12 @@ If you are not running x-feed-intel, leave `TRANSCRIPTION_INTEGRATION_ENABLED=0`
 
 ## Deployment (Systemd)
 
-The service file at `systemd/gmail_monitor.service` uses hardcoded paths. Before installing, update the `WorkingDirectory` and `ExecStart` paths to match your install location:
+Use the installer script to render the systemd unit with your actual repo path, venv, service user, and env-file location:
 
 ```bash
-# Edit paths:
-nano systemd/gmail_monitor.service
-# WorkingDirectory=/path/to/video-transcription-pipeline
-# ExecStart=/path/to/video-transcription-pipeline/venv/bin/python gmail_monitor.py
-
-# Copy env file to system location and secure it:
-sudo cp .env /etc/video-transcription-pipeline.env
-sudo chmod 600 /etc/video-transcription-pipeline.env
-# Add to [Service]: EnvironmentFile=/etc/video-transcription-pipeline.env
-
-# Install:
-sudo cp systemd/gmail_monitor.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now gmail_monitor.service
+chmod +x install_systemd.sh
+sudo RUN_AS_USER=video-transcription INSTALL_DIR=/path/to/video-transcription-pipeline ./install_systemd.sh
+sudo systemctl start gmail_monitor.service
 
 # Verify:
 sudo systemctl status gmail_monitor.service

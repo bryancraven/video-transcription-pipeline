@@ -53,6 +53,9 @@ def extract_summary_bullets(summary_html: Optional[str], max_bullets: int = 8) -
         if len(bullets) >= max_bullets:
             return bullets
 
+    if bullets:
+        return bullets
+
     # Fallback: numbered headings / lines.
     text = _strip_html(raw)
     if not text:

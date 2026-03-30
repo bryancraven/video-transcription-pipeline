@@ -5,14 +5,14 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=%i
-Group=%i
-WorkingDirectory=/opt/video-transcription-pipeline
-ExecStart=/opt/video-transcription-pipeline/venv/bin/python gmail_monitor.py
+User=__RUN_AS_USER__
+Group=__RUN_AS_GROUP__
+WorkingDirectory=__INSTALL_DIR__
+ExecStart=__PYTHON_BIN__ __INSTALL_DIR__/gmail_monitor.py
 Restart=on-failure
 RestartSec=30
 
-EnvironmentFile=-/etc/video-transcription-pipeline.env
+EnvironmentFile=-__ENV_FILE__
 
 StandardOutput=journal
 StandardError=journal

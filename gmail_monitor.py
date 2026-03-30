@@ -26,6 +26,16 @@ import glob as glob_module
 
 from dotenv import load_dotenv
 load_dotenv()
+from request_routing import (
+    fallback_digest_subjects,
+    has_authorization_config,
+    is_authorized_sender as routing_is_authorized_sender,
+    is_digest_subject,
+    parse_authorized_senders,
+    should_trigger_digest_safe_mode,
+    subjects_to_search,
+    workflow_from_subject,
+)
 from transcribe_video import process_video_url
 from transcribe123 import process_video_url as process_video_url_with_summary
 from transcribe123 import process_video_url_team
@@ -46,7 +56,7 @@ transcription_executor = ThreadPoolExecutor(max_workers=3, thread_name_prefix='t
 # WHITELIST of authorized senders for transcription requests
 # Only these email addresses are allowed to trigger transcription processing
 _raw_senders = os.environ.get("AUTHORIZED_SENDERS", "")
-AUTHORIZED_SENDERS = {s.strip().lower() for s in _raw_senders.split(",") if s.strip()}
+AUTHORIZED_SENDERS = parse_authorized_senders(_raw_senders)
 
 # Live stream monitoring constants
 LIVE_POLL_INTERVAL_SECONDS = 180   # 3 minutes between live status checks
@@ -68,6 +78,8 @@ def validate_required_env_vars():
         "GMAIL_APP_PASSWORD": "Gmail App Password for IMAP/SMTP auth",
     }
     missing = [f"  {k} ({desc})" for k, desc in required.items() if not os.environ.get(k)]
+    if not has_authorization_config(AUTHORIZED_SENDERS, os.environ.get("AUTHORIZED_DOMAIN", "")):
+        missing.append("  AUTHORIZED_SENDERS or AUTHORIZED_DOMAIN (required to restrict who can trigger transcriptions)")
     if missing:
         logger.error("Missing required environment variables — set these in .env before starting:")
         for line in missing:
@@ -78,15 +90,11 @@ def validate_required_env_vars():
 
 def is_authorized_sender(email_address: str) -> bool:
     """Check if email is from an authorized sender."""
-    if not email_address:
-        return False
-    email_lower = email_address.lower()
-    if email_lower in AUTHORIZED_SENDERS:
-        return True
-    authorized_domain = os.environ.get("AUTHORIZED_DOMAIN", "")
-    if authorized_domain and email_lower.endswith(f"@{authorized_domain}"):
-        return True
-    return False
+    return routing_is_authorized_sender(
+        email_address,
+        AUTHORIZED_SENDERS,
+        os.environ.get("AUTHORIZED_DOMAIN", ""),
+    )
 
 
 def is_youtube_url(url):
@@ -1295,24 +1303,10 @@ def check_mail():
         all_mail_ids = set()
         # Search for BOTH original workflow names AND digest variants
         # Digest variants are prioritized as they're less likely to have false positives
-        subjects_to_search = [
-            'transcribe881-digest',
-            'transcribe123-digest',
-            'transcribeteam-digest',
-            'transcribedeep-digest',
-            'transcribeslide-digest',
-            'china888-digest',
-            # Also search for originals, but expect high volume
-            'transcribe881',
-            'transcribe123',
-            'transcribeteam',
-            'transcribedeep',
-            'transcribeslide',
-            'china888',
-        ]
+        subject_filters = subjects_to_search()
 
         search_had_failures = False
-        for subject_str in subjects_to_search:
+        for subject_str in subject_filters:
             try:
                 status, messages = mail.search(None, f'(SUBJECT {subject_str} UNSEEN)')
                 if status == 'OK':
@@ -1330,13 +1324,13 @@ def check_mail():
 
         if mail_ids:
             logger.warning(f"⚠️  FOUND {len(mail_ids)} TOTAL UNSEEN TRANSCRIPTION EMAILS - THIS IS VERY HIGH")
-            if len(mail_ids) > 50:
+            if should_trigger_digest_safe_mode(len(mail_ids)):
                 logger.error(f"⚠️  DANGER: Too many emails found ({len(mail_ids)}) - possible search error")
                 logger.error(f"⚠️  Processing ONLY digest emails to be safe")
                 # Re-search for ONLY digest emails
                 all_mail_ids = set()
                 fallback_had_failures = False
-                for subject_str in ['transcribe881-digest', 'transcribe123-digest', 'transcribeteam-digest', 'transcribedeep-digest']:
+                for subject_str in fallback_digest_subjects():
                     try:
                         fb_status, messages = mail.search(None, f'(SUBJECT {subject_str} UNSEEN)')
                         if fb_status == 'OK':
@@ -1375,7 +1369,8 @@ def check_mail():
                 subject_lower = subject.lower()
 
                 # Check if this is a digest request
-                is_digest = '-digest' in subject_lower
+                is_digest = is_digest_subject(subject_lower)
+                workflow_type = workflow_from_subject(subject_lower) or 'transcribe881'
 
                 if is_digest:
                     # Extract multiple URLs for digest processing
@@ -1440,19 +1435,6 @@ def check_mail():
                         urls, sender_message = extract_multiple_urls(full_content)
 
                     # Determine base workflow type (remove -digest suffix)
-                    if 'china888-digest' in subject_lower:
-                        workflow_type = 'china888'
-                    elif 'transcribedeep-digest' in subject_lower:
-                        workflow_type = 'transcribedeep'
-                    elif 'transcribeslide-digest' in subject_lower:
-                        workflow_type = 'transcribeslide'
-                    elif 'transcribeteam-digest' in subject_lower:
-                        workflow_type = 'transcribeteam'
-                    elif 'transcribe123-digest' in subject_lower:
-                        workflow_type = 'transcribe123'
-                    else:
-                        workflow_type = 'transcribe881'
-
                     if urls and sender_email:
                         # Filter out live YouTube URLs from digest
                         non_live_urls = []
@@ -1502,19 +1484,6 @@ def check_mail():
                         continue
 
                     # Determine workflow type based on subject
-                    if 'china888' in subject_lower:
-                        workflow_type = 'china888'
-                    elif 'transcribedeep' in subject_lower:
-                        workflow_type = 'transcribedeep'
-                    elif 'transcribeslide' in subject_lower:
-                        workflow_type = 'transcribeslide'
-                    elif 'transcribeteam' in subject_lower:
-                        workflow_type = 'transcribeteam'
-                    elif 'transcribe123' in subject_lower:
-                        workflow_type = 'transcribe123'
-                    else:
-                        workflow_type = 'transcribe881'
-
                     if url and sender_email:
                         # Check if YouTube URL is live/upcoming before submitting
                         if is_youtube_url(url):

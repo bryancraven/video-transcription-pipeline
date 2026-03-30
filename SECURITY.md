@@ -13,10 +13,21 @@ This pipeline processes emails and downloads/transcribes video content. To preve
 - If >50 emails are found in a single check, the system aborts (likely a search error)
 - All rejections are logged with sender information
 
+### Secrets And Callback Tokens
+- Store API keys and Gmail credentials outside version control
+- Use a dedicated shared token for `TRANSCRIPTION_INTEGRATION_TOKEN`
+- Rotate the callback token if it is ever exposed in logs, screenshots, or copied config files
+
+### Media Retention
+- Downloaded audio/video and generated slide assets may contain sensitive content
+- Keep retention short and restrict filesystem access for `live_recordings/`, logs, and temporary output
+- Do not commit downloaded media, transcripts, or generated presentations
+
 ### IMAP Search Specificity
 - Subject-based routing uses specific prefix matching
 - Digest variants are searched before base variants to prevent false matches
 
 ## Reporting Security Issues
 
-If you discover a security vulnerability, please report it by opening an issue.
+- Do not post working exploits, real customer media, or live credentials in a public issue.
+- If private GitHub reporting is unavailable, open a minimal issue requesting a secure contact path.
